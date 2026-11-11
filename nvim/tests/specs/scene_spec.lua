@@ -33,6 +33,64 @@ t.it("refuses to create a duplicate", function()
   t.eq(#scenes(), 2, "scene list unchanged")
 end)
 
+-- renumber-chapters numbers scenes by their POSITION in this list, so a chapter
+-- appended to the bottom is renumbered to the end of the book no matter what
+-- its filename says. An interstitial name has to land where it reads.
+t.it("slots an interstitial chapter by its number", function()
+  V.reset()
+  vim.cmd("edit " .. V.root .. "/N/1 - Opening.md")
+  scene.create("1.5 - The Interstitial")
+  t.eq(scenes(), { "1 - Opening", "1.5 - The Interstitial", "2 - The Second" },
+    "placed between 1 and 2, not at the end")
+end)
+
+t.it("appends a chapter numbered higher than everything else", function()
+  V.reset()
+  vim.cmd("edit " .. V.root .. "/N/1 - Opening.md")
+  scene.create("9 - The Last")
+  t.eq(scenes()[#scenes()], "9 - The Last", "went to the end")
+end)
+
+t.it("keeps the WIP tag out of the comparison", function()
+  V.reset()
+  vim.cmd("edit " .. V.root .. "/N/1 - Opening.md")
+  scene.create("1.8 WIP - Half Written")
+  t.eq(scenes()[3], "1.8 WIP - Half Written", "slotted after 1.5, before 2")
+end)
+
+t.it("appends, with a warning, when the list isn't in numeric order", function()
+  V.reset()
+  local index = V.root .. "/N/Index.md"
+  vim.fn.writefile(vim.split(V.index("Test", { "2 - The Second", "1 - Opening" }), "\n"), index)
+  vim.cmd("edit " .. V.root .. "/N/1 - Opening.md")
+
+  local warned
+  local notify = vim.notify
+  vim.notify = function(msg, level)
+    if level == vim.log.levels.WARN then
+      warned = msg
+    end
+  end
+  scene.create("1.5 - Ambiguous")
+  vim.notify = notify
+
+  t.eq(scenes(), { "2 - The Second", "1 - Opening", "1.5 - Ambiguous" }, "appended, not guessed at")
+  t.matches(warned or "", "numeric order", "said why it appended")
+end)
+
+t.it("places a chapter in a list that has unnumbered entries", function()
+  V.reset()
+  local index = V.root .. "/N/Index.md"
+  vim.fn.writefile(
+    vim.split(V.index("Test", { "1 - Opening", "Kinnit, Part 2 - Academy", "3 - Third" }), "\n"),
+    index
+  )
+  vim.cmd("edit " .. V.root .. "/N/1 - Opening.md")
+  scene.create("2 - Second Again")
+  t.eq(scenes(), { "1 - Opening", "Kinnit, Part 2 - Academy", "2 - Second Again", "3 - Third" },
+    "before the first higher number; unnumbered entries ignored")
+end)
+
 t.describe("rename decisions")
 
 t.it("a listed scene renames the file AND the draft", function()

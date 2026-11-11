@@ -147,4 +147,5 @@ alias aa-xine-hi="mpv --vo=tct --vo-tct-256=yes --loop --no-audio"
 alias aa-xine-med="mpv --vo=tct --vo-tct-algo=plain --loop --no-audio"
 alias aa-xine-low="CACA_DRIVER=ncurses mplayer -vo caca --loop 0 -nosound -really-quiet"
 alias aa-xine-mono="mplayer -vo aa:driver=curses --loop 0 -nosound"
-
+alias slideshow="feh -. --zoom=100  --randomize"
+alias video_background='mpv --loop --fs --no-audio'

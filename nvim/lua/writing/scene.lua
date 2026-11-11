@@ -123,8 +123,59 @@ local function confirm_risk(consequence)
   return choice == 1
 end
 
---- Append `title` to the `scenes:` list of a Longform Index.md, in place.
---- Returns true, or false plus a reason.
+--- The leading chapter number of a scene title, or nil if it has none.
+---
+--- Decimals included, because that is the whole point of writing one: "15.5 -
+--- Buoyant" is a chapter that belongs between 15 and 16. Bonus stories and
+--- interludes ("Kinnit, Part 2 - Academy") have no number and sort nowhere.
+local function chapter_number(title)
+  return tonumber(title:match("^(%d+%.?%d*)[%s%-]"))
+end
+
+--- Index in `items` that a scene numbered `num` belongs before, or nil to append.
+---
+--- Nil also when the numbered entries don't already run in order. A `scenes:`
+--- list is READING order, and reading order is allowed to disagree with the
+--- numbers — that disagreement is the state renumber-chapters exists to
+--- resolve. Placing by number inside a list that is already out of order would
+--- be guessing, so caller appends and says why.
+local function slot_for(items, num)
+  local nums = {}
+  for i, item in ipairs(items) do
+    local n = chapter_number(item.title)
+    if n then
+      table.insert(nums, { i = i, n = n })
+    end
+  end
+
+  local first_after
+  for _, e in ipairs(nums) do
+    if e.n > num and not first_after then
+      first_after = e.i
+    end
+  end
+  -- Nothing is numbered higher: the end of the list IS its place.
+  if not first_after then
+    return nil
+  end
+
+  for k = 2, #nums do
+    if nums[k].n < nums[k - 1].n then
+      return nil, "the scene list isn't in numeric order"
+    end
+  end
+
+  return first_after
+end
+
+--- Add `title` to the `scenes:` list of a Longform Index.md, in place.
+---
+--- In its numbered place, not at the end. Longform appends, and so did this,
+--- which is how a chapter created mid-book sat at the bottom of `scenes:` —
+--- where renumber-chapters, which numbers by list POSITION, renumbered it to
+--- the end of the book. An interstitial name now lands where it reads.
+---
+--- Returns true (plus a note when it had to append anyway), or false and why.
 local function add_to_index(index_path, title)
   local lines = vim.fn.readfile(index_path)
 
@@ -140,26 +191,42 @@ local function add_to_index(index_path, title)
     return false, "no `scenes:` list found in " .. vim.fs.basename(index_path)
   end
 
-  -- Last consecutive list item belonging to that block.
-  local last, item_indent = scenes_at, indent + 2
+  -- The block's consecutive list items, in order, with the line each sits on.
+  local items, item_indent = {}, indent + 2
   for i = scenes_at + 1, #lines do
     local lead, rest = lines[i]:match("^(%s*)(.*)$")
-    if rest:match("^%-%s") and #lead > indent then
-      last, item_indent = i, #lead
+    local entry = rest:match("^%-%s+(.-)%s*$")
+    if entry and #lead > indent then
+      table.insert(items, { line = i, title = entry })
+      item_indent = #lead
     elseif rest ~= "" then
       break
     end
   end
 
-  for i = scenes_at + 1, last do
-    if lines[i]:match("^%s*%-%s*" .. vim.pesc(title) .. "%s*$") then
+  for _, item in ipairs(items) do
+    if item.title == title then
       return false, "already listed in the draft"
     end
   end
 
-  table.insert(lines, last + 1, string.rep(" ", item_indent) .. "- " .. title)
+  local at, note = #items + 1, nil
+  local num = chapter_number(title)
+  if num then
+    local slot, why = slot_for(items, num)
+    at, note = slot or #items + 1, why
+  end
+
+  local line = scenes_at + 1
+  if items[at] then
+    line = items[at].line
+  elseif #items > 0 then
+    line = items[#items].line + 1
+  end
+
+  table.insert(lines, line, string.rep(" ", item_indent) .. "- " .. title)
   vim.fn.writefile(lines, index_path)
-  return true
+  return true, note
 end
 
 --- Create a scene and add it to the draft.
@@ -204,11 +271,20 @@ function M.create(title, force)
   vim.fn.mkdir(vim.fs.dirname(path), "p")
   vim.fn.writefile(body, path)
 
-  local ok, err = add_to_index(index, title)
+  local ok, note = add_to_index(index, title)
   if not ok then
-    vim.notify("Created " .. vim.fs.basename(path) .. ", but " .. err, vim.log.levels.WARN)
+    vim.notify("Created " .. vim.fs.basename(path) .. ", but " .. note, vim.log.levels.WARN)
   else
-    vim.notify(string.format("Added '%s' to %s", title, d.title or vim.fs.basename(index)))
+    if note then
+      -- Appended when it should have been slotted. Worth saying out loud: the
+      -- bottom of `scenes:` is exactly where a chapter gets renumbered last.
+      vim.notify(
+        string.format("Added '%s' to the END of %s — %s", title, vim.fs.basename(index), note),
+        vim.log.levels.WARN
+      )
+    else
+      vim.notify(string.format("Added '%s' to %s", title, d.title or vim.fs.basename(index)))
+    end
     if at_risk then
       -- We went ahead on a maybe, so check the answer rather than leaving it to
       -- be discovered at compile time. An Obsidian that did have the vault open
