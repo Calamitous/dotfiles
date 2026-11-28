@@ -42,13 +42,47 @@ t.it("scopes them to the buffer, so vaults can't collide", function()
   t.matches(out, "@", "listed as buffer-local (vim marks these with @)")
 end)
 
+-- Asserted by expanding rather than by reading `:iabbrev`, because the listing
+-- now shows the guarded <expr> form, in which the replacement is a vimscript
+-- string literal -- an apostrophe appears there correctly escaped, as
+-- D''khara. What matters is the text that lands in the buffer.
 t.it("handles multi-word expansions and unicode", function()
   V.reset()
   vim.cmd("edit " .. V.root .. "/note.md")
-  local out = vim.api.nvim_exec2("iabbrev", { output = true }).output
-  t.matches(out, "Bayze Shab", "spaces survive")
-  t.matches(out, "Namar", "unicode survives")
-  t.matches(out, "D'khara", "apostrophes survive")
+
+  local function expand(keys)
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "" })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("i" .. keys .. "<Esc>", true, false, true), "x", false)
+    return vim.api.nvim_get_current_line()
+  end
+
+  t.eq(expand("bsh "), "Bayze Shab ", "spaces survive")
+  t.eq(expand("nmr "), "Namarûn ", "unicode survives")
+  t.eq(expand("dk "), "D'khara ", "apostrophes survive")
+end)
+
+-- Vim scans back only as far as where insert mode STARTED when deciding whether
+-- a full-id abbreviation may fire, so appending to an existing word expands the
+-- tail: "the" + "n" + space became "theNessa", and retyping hit it again. The
+-- one-letter abbreviations made it constant. `abbrev.expand` re-checks the text
+-- actually in the buffer instead.
+t.it("does not expand into the middle of a longer word", function()
+  V.reset()
+  vim.cmd("edit " .. V.root .. "/note.md")
+
+  local function append_to(word, keys)
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { word })
+    vim.api.nvim_win_set_cursor(0, { 1, #word })
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("a" .. keys .. "<Esc>", true, false, true), "x", false)
+    return vim.api.nvim_get_current_line()
+  end
+
+  t.eq(append_to("ba", "dk "), "badk ", "not after a keyword character")
+  t.eq(append_to("ba", "dk."), "badk.", "nor before punctuation")
+  t.eq(append_to("", "dk "), "D'khara ", "but still expands starting a word")
+  t.eq(append_to("a ", "dk "), "a D'khara ", "and after a space")
+  t.eq(append_to("half-", "dk "), "half-D'khara ", "and after a hyphen")
 end)
 
 t.it("ignores comments and blank lines", function()

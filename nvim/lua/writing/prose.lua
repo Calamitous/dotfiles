@@ -51,6 +51,12 @@ local function set_local_options()
   vim.opt_local.list = false
   vim.opt_local.spell = M.spell_on_start
   vim.opt_local.spelllang = "en_us"
+  -- No SpellCap. It flags any sentence not starting with a capital, which in
+  -- dialogue is most of them -- `"—and then he left."`, `"...," she said.` --
+  -- and it underlines them in a colour most terminals render identically to a
+  -- real misspelling. Harper's SentenceCapitalization is off for the same
+  -- reason; this is the spell checker's half of that decision.
+  vim.opt_local.spellcapcheck = ""
   set_spellfile()
   vim.opt_local.expandtab = true
   vim.opt_local.conceallevel = 2

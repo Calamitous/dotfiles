@@ -54,6 +54,55 @@ local function scope_to_buffer(line)
   return (line:gsub("^(%s*[%a]+)%s+", "%1 <buffer> ", 1))
 end
 
+--- Should `lhs` expand here, or is the cursor mid-way through a longer word?
+---
+--- Vim's own answer is wrong for the way a manuscript gets edited. A full-id
+--- abbreviation should only fire when the character before it isn't a keyword
+--- character -- but vim scans back only as far as WHERE INSERT MODE STARTED.
+--- So putting the cursor after "the", typing "n" and a space gives "theNessa",
+--- and retyping the tail hits it again, which is why the only cure is deleting
+--- the whole word and starting over in front of it. One-letter abbreviations
+--- (`n`, `o`, `p`, `d`, `k`) make it constant.
+---
+--- Called at expansion time by the `<expr>` form below, while the typed
+--- abbreviation is still in the buffer and the cursor sits just after it -- so
+--- the text actually in front of it can be looked at.
+--- @param lhs string  the abbreviation as typed
+--- @param rhs string  what it stands for
+--- @return string
+function M.expand(lhs, rhs)
+  local line = vim.api.nvim_get_current_line()
+  local start = vim.fn.col(".") - 1 - #lhs -- 0-based byte index of lhs
+  if start > 0 and line:sub(start, start):match("[%w_]") then
+    return lhs
+  end
+  return rhs
+end
+
+--- Rewrite `iabbrev <buffer> lhs rhs` into its guarded `<expr>` equivalent.
+---
+--- Only full-id abbreviations need it -- those are the ones vim's check is
+--- meant to cover and gets wrong. An lhs containing punctuation is left exactly
+--- as written, as is any line that already uses `<expr>`.
+local function guard(line)
+  if not abbrev_command(line) or line:find("<expr>", 1, true) then
+    return line
+  end
+
+  local head, lhs, rhs = line:match("^(%s*[%a]+%s+<buffer>)%s+(%S+)%s+(.*)$")
+  if not head or not lhs:match("^[%w_]+$") or vim.trim(rhs or "") == "" then
+    return line
+  end
+
+  return string.format(
+    "%s <expr> %s v:lua.require'writing.abbrev'.expand(%s, %s)",
+    head,
+    lhs,
+    vim.fn.string(lhs),
+    vim.fn.string(rhs)
+  )
+end
+
 --- Read the legacy markdown table, so an existing vault keeps working.
 local function legacy_lines(root)
   local path = root .. "/" .. vault.support .. "/" .. M.legacy
@@ -96,7 +145,7 @@ function M.apply(bufnr)
   vim.api.nvim_buf_call(bufnr, function()
     for _, line in ipairs(lines) do
       if vim.trim(line) ~= "" and not vim.startswith(vim.trim(line), '"') then
-        if pcall(vim.cmd, scope_to_buffer(line)) then
+        if pcall(vim.cmd, guard(scope_to_buffer(line))) then
           count = count + 1
         end
       end

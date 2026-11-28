@@ -124,7 +124,15 @@ map("n", "<Leader>ko", "<Cmd>Obsidian open<CR>", { desc = "Open in Obsidian app"
 -- Diagnostics (harper grammar)
 map("n", "]d", function() vim.diagnostic.jump({ count = 1 }) end, { desc = "Next diagnostic" })
 map("n", "[d", function() vim.diagnostic.jump({ count = -1 }) end, { desc = "Previous diagnostic" })
-map("n", "<Leader>d", vim.diagnostic.open_float, { desc = "Show diagnostic" })
+-- `focusable = false` matters more than it reads. open_float defaults to a
+-- focusable window with `focus_id = scope`, so a SECOND press doesn't reopen
+-- the float -- it moves the cursor INTO it. The close-on-CursorMoved autocmds
+-- are bound to the original window, so from in there nothing dismisses it and
+-- the only ways out are `q` or quitting. An unfocusable float closes on the
+-- next cursor move, every time.
+map("n", "<Leader>d", function()
+  vim.diagnostic.open_float({ focusable = false })
+end, { desc = "Show diagnostic" })
 map("n", "<Leader>a", vim.lsp.buf.code_action, { desc = "Code action (accept fix)" })
 
 map("n", "<F3>", "<Cmd>Checks<CR>", { desc = "Toggle spell + grammar" })

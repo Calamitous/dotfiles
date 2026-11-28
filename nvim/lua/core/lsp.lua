@@ -31,14 +31,23 @@ M.linters = {
   BoringWords = false, -- not its call
   Dashes = false, -- em/en dash use is deliberate
   UseEllipsisCharacter = false, -- "..." stays three periods; see below
+  EllipsisLength = false, -- unusable on dialogue; see below
 }
 
 -- A note on UseEllipsisCharacter, since it's the one most likely to be wanted
 -- back: harper replaces "..." with the single character U+2026. Manuscripts go
 -- out as three periods -- Word, pandoc and most house styles all expect them,
 -- and a lone U+2026 can't be spaced or kerned the way a trailing ellipsis in
--- dialogue needs. Its sibling `EllipsisLength` (wrong number of dots) is still
--- on, which is the half of the check that catches real typos.
+-- dialogue needs.
+--
+-- EllipsisLength (wrong number of dots) went with it, because harper's
+-- tokenizer reads a SINGLE-LETTER word followed by dots as an initial -- the
+-- "J." of "J. R. R. Tolkien". So `"I... I just wanted to."` parses as `I.`
+-- plus a two-dot ellipsis, and fires twice: SpellCheck on `I.`, then
+-- EllipsisLength on what's left. Confirmed with `harper-cli spans`. It only
+-- affects one-letter words -- "No...", "She...", "Wait..." are all clean --
+-- but `I...` is everywhere in dialogue. `I.` and `A.` are in the vault
+-- dictionary to silence the other half.
 
 function M.setup()
   if vim.fn.executable("harper-ls") ~= 1 then
@@ -73,6 +82,24 @@ function M.setup()
         markdown = { IgnoreLinkTitle = true },
         codeActions = { ForceStable = true },
       },
+    },
+    -- harper skips code and HTML comments by itself, but %%..%% is an Obsidian
+    -- extension it has never heard of, so notes to yourself get spell-checked
+    -- like prose. It PUSHES diagnostics (no diagnosticProvider capability), so
+    -- they can be filtered on the way in.
+    handlers = {
+      [vim.lsp.protocol.Methods.textDocument_publishDiagnostics] = function(err, result, ctx, config)
+        if result and result.diagnostics and result.uri then
+          local buf = vim.uri_to_bufnr(result.uri)
+          result.diagnostics = require("writing.comments").filter_diagnostics(buf, result.diagnostics)
+        end
+        return vim.lsp.handlers[vim.lsp.protocol.Methods.textDocument_publishDiagnostics](
+          err,
+          result,
+          ctx,
+          config
+        )
+      end,
     },
   })
 
