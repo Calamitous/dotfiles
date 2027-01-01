@@ -146,7 +146,8 @@ the text stays at its width and the margins take up the slack.
 | `<Leader>wp` | `:WP` | prose mode — wrap, spell, `gj`/`gk` (alias `:ProseMode`) |
 | `<Leader>y` | `:CopyHTML` | copy buffer *or selection* as rich text |
 | `<Leader>s` | `z=` | spelling suggestions |
-| `<Leader>l` | `:CheckboxToggle` | check/uncheck a checkbox, or add one to a list item |
+| `<Leader>l` | `:CheckboxToggle` | tick a checkbox done, or untick it; adds one to a bare line |
+| `<Leader>L` | `:CheckboxCycle` | cycle `[ ]` → `[~]` cancelled → `[!]` important → `[>]` forwarded → `[x]` |
 
 `:Reading 100` sets a one-off width; the default lives in `M.width`
 (`lua/writing/reading.lua`). Prose mode auto-enables for markdown inside a vault.

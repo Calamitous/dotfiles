@@ -35,7 +35,8 @@ M.sections = {
   { "WRITING", {
     { "<Ldr>wr", "centre this pane (reading mode)" },
     { "<Ldr>wp", "prose mode" },
-    { "<Ldr>l", "toggle checkbox" },
+    { "<Ldr>l", "checkbox: done / not done" },
+    { "<Ldr>L", "checkbox: cycle [ ] ~ ! > x" },
     { "<Ldr>y", "copy as rich text" },
   } },
   { "SPELLING", {

@@ -45,6 +45,14 @@ return {
   version = "*",
   ft = "markdown",
   dependencies = { "nvim-lua/plenary.nvim" },
+  -- The plugin's own buffer keys: <CR> as a "smart action" that, among other
+  -- things, adds and cycles checkboxes on any line, plus ]o / [o to hop
+  -- between links. All three go. Checkboxes are <Leader>l / <Leader>L
+  -- (writing/checkbox.lua), and gf follows links. Must be set before the
+  -- plugin loads, hence `init`.
+  init = function()
+    vim.g.obsidian_default_keymap = false
+  end,
   opts = function()
     return {
       workspaces = workspaces(),

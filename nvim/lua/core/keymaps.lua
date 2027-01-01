@@ -161,6 +161,8 @@ map({ "n", "i" }, "<F7>", "<Cmd>DraftIndex<CR>", { desc = "Open the draft's Inde
 -- Checkboxes
 map("n", "<Leader>l", "<Cmd>CheckboxToggle<CR>", { desc = "Toggle checkbox" })
 map("v", "<Leader>l", ":CheckboxToggle<CR>", { desc = "Toggle checkboxes" })
+map("n", "<Leader>L", "<Cmd>CheckboxCycle<CR>", { desc = "Cycle checkbox state" })
+map("v", "<Leader>L", ":CheckboxCycle<CR>", { desc = "Cycle checkbox states" })
 
 -- Comments
 map("n", "<Leader>c", "O%%  %%<Esc>hhi", { desc = "Add empty comment line above this one." })
