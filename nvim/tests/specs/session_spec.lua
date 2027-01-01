@@ -83,6 +83,53 @@ t.it("will not overwrite a good session with an empty one", function()
   t.eq(session_text(), good, "the saved session is untouched")
 end)
 
+local function sidebar_win()
+  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local name = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(w))
+    if name ~= "" and vim.fn.isdirectory(name) == 1 then
+      return w
+    end
+  end
+end
+
+t.it("records an open sidebar in session.vim itself, not a separate file", function()
+  local sidebar = require("writing.sidebar")
+  local legacy = V.root .. "/.scriptorium/session.json"
+  vim.fn.writefile({ '{"sidebar":{"open":false}}' }, legacy) -- left by an older version
+
+  V.reset()
+  vim.cmd("edit " .. V.root .. "/N/1.md")
+  sidebar.width = 30
+  sidebar.open(V.root .. "/N")
+  t.ok(session.save(V.root), "saved")
+
+  t.matches(session_text(), "let g:scriptorium_sidebar_width = 30")
+  t.eq(vim.fn.filereadable(legacy), 0, "old session.json removed")
+  t.eq(sidebar_win(), nil, "sidebar torn down before mksession")
+end)
+
+t.it("reopens the sidebar at its saved width", function()
+  local sidebar = require("writing.sidebar")
+  sidebar.width = 64
+  V.reset()
+  t.ok(session.restore(V.root), "restored")
+  local win = sidebar_win()
+  t.ok(win ~= nil, "sidebar reopened")
+  t.eq(vim.api.nvim_win_get_width(win), 30)
+  t.eq(vim.g.scriptorium_sidebar_width, nil, "variable cleaned up")
+  sidebar.close()
+end)
+
+t.it("leaves the sidebar closed when it was closed", function()
+  V.reset()
+  vim.cmd("edit " .. V.root .. "/N/1.md")
+  session.save(V.root)
+  t.matches(session_text(), "let g:scriptorium_sidebar_width = 0")
+  V.reset()
+  session.restore(V.root)
+  t.eq(sidebar_win(), nil)
+end)
+
 t.it("deletes cleanly", function()
   session.delete(V.root)
   t.eq(vim.fn.filereadable((session.path(V.root))), 0)

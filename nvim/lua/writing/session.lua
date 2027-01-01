@@ -28,7 +28,17 @@ M.autorestore = true
 M.sessionoptions = "blank,buffers,sesdir,folds,tabpages,winsize"
 
 M.filename = "session.vim"
-M.statefile = "session.json"
+
+--- Where the sidebar's width is recorded: a line appended to session.vim, so
+--- sourcing the session sets it. 0 means the sidebar was closed.
+---
+--- Not `globals` in 'sessionoptions': that saves every capitalised global,
+--- other plugins' included, and this is the only one Scriptorium needs.
+M.sidebar_var = "scriptorium_sidebar_width"
+
+--- Earlier versions kept the sidebar state in a separate session.json. It's
+--- deleted on the next save, and by :SessionDelete.
+M.legacy_statefile = "session.json"
 
 local stdin = false
 
@@ -38,7 +48,7 @@ function M.path(root)
     return nil
   end
   local dir = root .. "/" .. vault.support
-  return dir .. "/" .. M.filename, dir .. "/" .. M.statefile
+  return dir .. "/" .. M.filename, dir .. "/" .. M.legacy_statefile
 end
 
 --- Make the written session portable.
@@ -108,7 +118,7 @@ function M.save(root)
     return false
   end
 
-  local session, state = M.path(root)
+  local session, legacy = M.path(root)
   vim.fn.mkdir(vim.fs.dirname(session), "p")
 
   -- Record what mksession can't, then tear those windows down so they aren't
@@ -124,14 +134,7 @@ function M.save(root)
     end
   end
 
-  vim.fn.writefile({
-    vim.json.encode({
-      sidebar = sidebar_win and {
-        open = true,
-        width = vim.api.nvim_win_get_width(sidebar_win),
-      } or { open = false },
-    }),
-  }, state)
+  local sidebar_width = sidebar_win and vim.api.nvim_win_get_width(sidebar_win) or 0
 
   require("writing.reading").disable_all()
   sidebar.close()
@@ -144,6 +147,8 @@ function M.save(root)
 
   if ok then
     make_portable(session, root)
+    vim.fn.writefile({ string.format("let g:%s = %d", M.sidebar_var, sidebar_width) }, session, "a")
+    vim.fn.delete(legacy)
   end
   return ok
 end
@@ -151,11 +156,14 @@ end
 --- Restore the session for `root`.
 function M.restore(root)
   root = root or vault.root() or vim.uv.cwd()
-  local session, state = M.path(root)
+  local session = M.path(root)
   if not session or vim.fn.filereadable(session) == 0 then
     return false
   end
 
+  -- Cleared first, so a session saved before this line existed can't inherit
+  -- a width left over from another vault's restore.
+  vim.g[M.sidebar_var] = nil
   local ok, err = pcall(vim.cmd, "silent source " .. vim.fn.fnameescape(session))
   if not ok then
     vim.notify("Session restore failed: " .. tostring(err), vim.log.levels.ERROR)
@@ -176,16 +184,12 @@ function M.restore(root)
 
   -- The sidebar is reopened rather than restored: mksession wouldn't carry its
   -- window-local settings without pulling in `options` wholesale.
-  if vim.fn.filereadable(state) == 1 then
-    local decoded = pcall(vim.json.decode, table.concat(vim.fn.readfile(state), ""))
-    local _, data = pcall(vim.json.decode, table.concat(vim.fn.readfile(state), ""))
-    if decoded and type(data) == "table" and data.sidebar and data.sidebar.open then
-      local sidebar = require("writing.sidebar")
-      if data.sidebar.width then
-        sidebar.width = data.sidebar.width
-      end
-      sidebar.open(root)
-    end
+  local width = tonumber(vim.g[M.sidebar_var])
+  vim.g[M.sidebar_var] = nil
+  if width and width > 0 then
+    local sidebar = require("writing.sidebar")
+    sidebar.width = width
+    sidebar.open(root)
   end
 
   return true
@@ -193,13 +197,13 @@ end
 
 function M.delete(root)
   root = root or vault.root()
-  local session, state = M.path(root)
+  local session, legacy = M.path(root)
   if not session then
     vim.notify("Not inside an Obsidian vault", vim.log.levels.WARN)
     return
   end
   vim.fn.delete(session)
-  vim.fn.delete(state)
+  vim.fn.delete(legacy)
   vim.notify("Session deleted for " .. vim.fs.basename(root))
 end
 
