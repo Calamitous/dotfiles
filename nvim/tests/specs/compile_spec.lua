@@ -91,6 +91,33 @@ t.it("refuses to guess between several drafts", function()
   vim.fn.delete(V.root .. "/M", "rf")
 end)
 
+t.it("--which names the draft it would build", function()
+  draft()
+  local out, code = run({ "--which" })
+  t.eq(code, 0)
+  t.eq(vim.trim(out), V.root .. "/N/Index.md")
+end)
+
+t.it("--which follows --select when standing outside every draft", function()
+  draft()
+  vim.fn.mkdir(V.root .. "/M", "p")
+  vim.fn.writefile({ "x" }, V.root .. "/M/a.md")
+  vim.fn.writefile(vim.split(V.index("Second", { "a" }), "\n"), V.root .. "/M/Index.md")
+  run({ "--select", V.root .. "/M/Index.md" }, V.root)
+  local out, code = run({ "--which" }, V.root)
+  t.eq(code, 0)
+  t.eq(vim.trim(out), V.root .. "/M/Index.md")
+  vim.fn.delete(V.root .. "/.compile-draft")
+  vim.fn.delete(V.root .. "/M", "rf")
+end)
+
+t.it(":DraftIndex opens the draft for the current buffer", function()
+  draft()
+  vim.cmd.edit(vim.fn.fnameescape(V.root .. "/N/a.md"))
+  require("writing.compile").open_index()
+  t.eq(vim.api.nvim_buf_get_name(0), V.root .. "/N/Index.md")
+end)
+
 t.it("formats counts with thousands separators", function()
   local body = {}
   for _ = 1, 700 do table.insert(body, "word word word") end

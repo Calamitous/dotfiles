@@ -10,6 +10,7 @@
 #   compile.rb                     compile the draft for the current directory
 #   compile.rb path/to/Index.md    compile a specific draft
 #   compile.rb --list              list drafts in this vault
+#   compile.rb --which             print the path of the draft it would build
 #   compile.rb --check             compile but don't write; diff against target
 #   compile.rb --docx              also render a .docx via pandoc
 #
@@ -515,6 +516,7 @@ options = { write: true, docx: false }
 parser = OptionParser.new do |o|
   o.banner = 'Usage: compile.rb [options] [Index.md]'
   o.on('--list', 'List drafts in this vault') { options[:list] = true }
+  o.on('--which', 'Print the Index.md it would build, and stop') { options[:which] = true }
   o.on('--check', "Compile but don't write; diff against the current output") { options[:write] = false }
   o.on('--docx', 'Also render a .docx via pandoc') { options[:docx] = true }
   o.on('--steps', 'Show the compile pipeline for this draft') { options[:steps] = true }
@@ -534,6 +536,13 @@ begin
       marker = (p == current ? '*' : ' ')
       puts format('%s %-46s %5s scenes', marker, d.title[0, 46], Compile.commas(d.scenes.length))
     end
+    exit
+  end
+
+  # For nvim's :DraftIndex: the same four-step choice a build makes, so
+  # "open this draft" and "compile this draft" can never disagree.
+  if options[:which]
+    puts Compile.selected_draft(vault)
     exit
   end
 

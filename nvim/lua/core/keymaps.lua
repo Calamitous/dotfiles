@@ -155,6 +155,8 @@ map("n", "<Leader>ms", "<Cmd>CompileSteps<CR>", { desc = "Show compile pipeline"
 map("n", "<Leader>mn", "<Cmd>NewScene<CR>", { desc = "New chapter from template" })
 map("n", "<Leader>mr", "<Cmd>Rename<CR>", { desc = "Rename note (+ draft, in a scene)" })
 map("n", "<Leader>mt", "<Cmd>NewFromTemplate<CR>", { desc = "New note from a vault template" })
+map("n", "<Leader>mi", "<Cmd>DraftIndex<CR>", { desc = "Open the draft's Index.md" })
+map({ "n", "i" }, "<F7>", "<Cmd>DraftIndex<CR>", { desc = "Open the draft's Index.md" })
 
 -- Checkboxes
 map("n", "<Leader>l", "<Cmd>CheckboxToggle<CR>", { desc = "Toggle checkbox" })

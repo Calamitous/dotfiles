@@ -131,7 +131,49 @@ function M.list()
   end)
 end
 
+--- Open the current draft's Index.md. <Leader>mi
+---
+--- Asks compile.rb which draft it would build, rather than repeating the
+--- lookup here: the nearest Index.md is only the first of its four rules, and
+--- the point of this is that it opens the same draft <F9> compiles. Runs from
+--- the buffer's directory for the same reason run() does.
+function M.open_index()
+  local root = vault.root()
+  if not root then
+    vim.notify("Not inside an Obsidian vault", vim.log.levels.WARN)
+    return
+  end
+  if vim.fn.filereadable(M.script) == 0 then
+    vim.notify("compile.rb not found at " .. M.script, vim.log.levels.ERROR)
+    return
+  end
+
+  local cwd = vim.fn.expand("%:p:h")
+  if cwd == "" or not vim.startswith(cwd, root) then
+    cwd = root
+  end
+
+  local res = vim.system({ "ruby", M.script, "--which" }, { cwd = cwd, text = true }):wait()
+  local path = vim.trim(res.stdout or "")
+  if res.code ~= 0 or path == "" then
+    -- Several drafts and nothing to choose between them: compile.rb's own
+    -- message lists them, so show it rather than a bare "not found".
+    local out = vim.trim((res.stderr or "") .. (res.stdout or ""))
+    vim.notify(out ~= "" and out or "No draft found", vim.log.levels.WARN)
+    return
+  end
+
+  pcall(function()
+    require("writing.reading").leave_pad()
+  end)
+  vim.cmd.edit(vim.fn.fnameescape(path))
+end
+
 function M.setup()
+  vim.api.nvim_create_user_command("DraftIndex", M.open_index, {
+    desc = "Open the current draft's Index.md",
+  })
+
   vim.api.nvim_create_user_command("Compile", function(o)
     M.build(o.args ~= "" and vim.split(o.args, "%s+") or nil)
   end, { nargs = "*", desc = "Compile the current draft" })

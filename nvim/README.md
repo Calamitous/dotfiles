@@ -748,6 +748,7 @@ freshly generated build of BBaS Vol 1 (11,846 lines, 136,525 words).
 | `<Leader>ms` | `:CompileSteps` | show the pipeline and every available step |
 | `<Leader>mn` | `:NewScene` | **new chapter from a template, added to the draft** |
 | `<Leader>mt` | `:NewFromTemplate` | new note from one of the vault's templates |
+| `<Leader>mi` | `:DraftIndex` | open the draft's `Index.md` — the one `<F9>` would build |
 | `<Leader>mr` | `:Rename` | same as `<F2>` |
 
 From a shell, via the `scriptorium` front end:
