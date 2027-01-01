@@ -80,10 +80,20 @@ function M.open(dir)
       group = vim.api.nvim_create_augroup("WritingSidebarClose", { clear = true }),
       callback = function(args)
         -- Fired for the file netrw just opened, not for netrw itself.
-        if not is_explorer(args.buf) and vim.bo[args.buf].buftype == "" then
-          M.close()
-          return true -- one-shot
+        --
+        -- Expanding a folder in tree view briefly shows an unnamed buffer in
+        -- the sidebar window while netrw redraws. That is neither netrw nor
+        -- a file, and letting it through used up the one-shot before anything
+        -- was picked, so the sidebar stayed open. A file always has a name.
+        if
+          is_explorer(args.buf)
+          or vim.bo[args.buf].buftype ~= ""
+          or vim.api.nvim_buf_get_name(args.buf) == ""
+        then
+          return
         end
+        M.close()
+        return true -- one-shot
       end,
     })
   end
